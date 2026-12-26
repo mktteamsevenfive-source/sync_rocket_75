@@ -1,0 +1,39 @@
+name: Sync Ticket Stage
+
+on:
+  # Asia/Bangkok 21:00. Set ENABLE_CRON=true to run scheduled jobs.
+  schedule:
+    - cron: "0 14 * * *"
+  workflow_dispatch:
+  # schedule:
+  #   # 05:50 เวลาไทย (UTC+7) = 22:50 UTC ของวันก่อนหน้า — วันละครั้ง
+  #   - cron: '50 22 * * *'
+
+concurrency:
+  group: sync-ticket-stage
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_CRON == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: github_action
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run ticket stage sync
+        env:
+          ROCKET_USERNAME: ${{ secrets.ROCKET_USERNAME }}
+          ROCKET_PASSWORD: ${{ secrets.ROCKET_PASSWORD }}
+          GOOGLE_SERVICE_ACCOUNT_KEY: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_KEY }}
+          SPREADSHEET_ID: ${{ secrets.SPREADSHEET_ID }}
+        run: node sync-ticket-stage.js

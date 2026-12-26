@@ -1,0 +1,39 @@
+name: Sync Memo
+
+on:
+  # Asia/Bangkok hourly at :00. Set ENABLE_CRON=true to run scheduled jobs.
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: sync-memo
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_CRON == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: github_action
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm ci
+      - name: Restore private approval template
+        env:
+          AVATAR: ${{ secrets.APPROVER_AVATAR_BASE64 }}
+        run: |
+          test -n "$AVATAR"
+          printf '%s' "$AVATAR" | base64 --decode > assets/approver-avatar.png
+      - name: Update Memo sheet
+        env:
+          ROCKET_USERNAME: ${{ secrets.ROCKET_USERNAME }}
+          ROCKET_PASSWORD: ${{ secrets.ROCKET_PASSWORD }}
+          GOOGLE_SERVICE_ACCOUNT_KEY: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_KEY }}
+          SPREADSHEET_ID: ${{ secrets.SPREADSHEET_ID }}
+        run: node sync-memo.js

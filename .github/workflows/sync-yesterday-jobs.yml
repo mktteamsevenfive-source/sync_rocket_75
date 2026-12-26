@@ -1,0 +1,41 @@
+name: Sync Yesterday Completed Jobs
+
+on:
+  # Asia/Bangkok 05:05. Set ENABLE_CRON=true to run scheduled jobs.
+  schedule:
+    - cron: "5 22 * * *"
+  workflow_dispatch:
+    inputs:
+      target_date:
+        description: 'วันที่นัดหมาย (DD/MM/YYYY) — ปล่อยว่างเพื่อใช้วันเมื่อวานตามปกติ'
+        required: false
+        default: ''
+concurrency:
+  group: sync-yesterday-jobs
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_CRON == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: github_action
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run yesterday completed jobs sync
+        env:
+          ROCKET_USERNAME: ${{ secrets.ROCKET_USERNAME }}
+          ROCKET_PASSWORD: ${{ secrets.ROCKET_PASSWORD }}
+          GOOGLE_SERVICE_ACCOUNT_KEY: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_KEY }}
+          SPREADSHEET_ID: ${{ secrets.SPREADSHEET_ID }}
+          TARGET_DATE_OVERRIDE: ${{ inputs.target_date }}
+        run: node sync-yesterday-jobs.js
