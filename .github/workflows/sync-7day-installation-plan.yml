@@ -1,9 +1,7 @@
 name: Sync 7-Day Installation Plan
 
 on:
-  # Asia/Bangkok 20:30. Set ENABLE_CRON=true to run scheduled jobs.
-  schedule:
-    - cron: "30 13 * * *"
+  # cron-job.org dispatches on main, Asia/Bangkok 20:30.
   workflow_dispatch:
     inputs:
       start_date:
@@ -26,15 +24,20 @@ concurrency:
   group: sync-7day-installation-plan
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   sync:
-    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_CRON == 'true'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: github_action
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
@@ -51,4 +54,9 @@ jobs:
           SPREADSHEET_ID: ${{ secrets.SPREADSHEET_ID }}
           PLAN_START_DATE: ${{ github.event.inputs.start_date }}
           PLAN_END_DATE: ${{ github.event.inputs.end_date }}
-        run: node sync-7day-installation-plan.js
+        run: |
+          if ! node sync-7day-installation-plan.js >/dev/null 2>&1; then
+            echo "::error::Sync failed. Check credentials, source availability and destination access."
+            exit 1
+          fi
+          echo "Sync command completed."

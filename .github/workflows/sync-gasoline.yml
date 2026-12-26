@@ -1,9 +1,7 @@
 name: Sync Gasoline Detail
 
 on:
-  # Asia/Bangkok 07:00. Set ENABLE_CRON=true to run scheduled jobs.
-  schedule:
-    - cron: "0 0 * * *"
+  # cron-job.org dispatches on main, Asia/Bangkok 07:00.
   workflow_dispatch:
     inputs:
       start_date:
@@ -18,15 +16,20 @@ concurrency:
   group: sync-gasoline
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   sync:
-    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_CRON == 'true'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: github_action
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
@@ -43,4 +46,9 @@ jobs:
           SPREADSHEET_ID: ${{ secrets.SPREADSHEET_ID }}
           GASOLINE_START_DATE: ${{ inputs.start_date }}
           GASOLINE_END_DATE: ${{ inputs.end_date }}
-        run: node sync-gasoline.js
+        run: |
+          if ! node sync-gasoline.js >/dev/null 2>&1; then
+            echo "::error::Sync failed. Check credentials, source availability and destination access."
+            exit 1
+          fi
+          echo "Sync command completed."

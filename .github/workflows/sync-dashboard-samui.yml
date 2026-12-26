@@ -1,24 +1,27 @@
 name: Sync Dashboard (สมุย)
 
 on:
-  # Asia/Bangkok 07:30, 12:30, 15:30. Set ENABLE_CRON=true to run scheduled jobs.
-  schedule:
-    - cron: "30 0,5,8 * * *"
+  # cron-job.org dispatches on main, Asia/Bangkok 07:30, 12:30, 15:30.
   workflow_dispatch:
 
 concurrency:
   group: sync-dashboard-samui
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   sync:
-    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_CRON == 'true'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: github_action
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
@@ -33,4 +36,9 @@ jobs:
           ROCKET_PASSWORD: ${{ secrets.ROCKET_PASSWORD }}
           GOOGLE_SERVICE_ACCOUNT_KEY: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_KEY }}
           SPREADSHEET_ID: ${{ secrets.SPREADSHEET_ID }}
-        run: node sync-dashbaod.js samui
+        run: |
+          if ! node sync-dashbaod.js samui >/dev/null 2>&1; then
+            echo "::error::Sync failed. Check credentials, source availability and destination access."
+            exit 1
+          fi
+          echo "Sync command completed."
